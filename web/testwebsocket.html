@@ -1,0 +1,136 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Test WebSocket C++</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 1rem;
+    }
+    #controls {
+      margin-bottom: 1rem;
+    }
+    #log {
+      width: 100%;
+      height: 300px;
+      border: 1px solid #ccc;
+      padding: 0.5rem;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      background: #f9f9f9;
+      box-sizing: border-box;
+    }
+    #messageInput {
+      width: 70%;
+      box-sizing: border-box;
+    }
+    #sendBtn {
+      width: 25%;
+    }
+  </style>
+</head>
+<body>
+  <h1>Client WebSocket HTML5 – Test serveur C++</h1>
+
+  <div id="controls">
+    <label for="urlInput">URL WebSocket :</label>
+    <input id="urlInput" type="text" value="ws://localhost:9002" size="40">
+    <button id="connectBtn">Connecter</button>
+  </div>
+
+  <div>
+    <input id="messageInput" type="text" placeholder="Message à envoyer…">
+    <button id="sendBtn" disabled>Envoyer</button>
+  </div>
+
+  <h2>Log</h2>
+  <div id="log"></div>
+
+  <script>
+    const urlInput = document.getElementById('urlInput');
+    const connectBtn = document.getElementById('connectBtn');
+    const messageInput = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const logDiv = document.getElementById('log');
+
+    let ws = null;
+
+    function log(message, type = 'info') {
+      const time = new Date().toLocaleTimeString();
+      let prefix = '';
+      if (type === 'sent') prefix = '[CLIENT] ';
+      else if (type === 'recv') prefix = '[SERVEUR] ';
+      else if (type === 'error') prefix = '[ERREUR] ';
+      else if (type === 'status') prefix = '[STATUT] ';
+
+      logDiv.textContent += `${time} ${prefix}${message}\n`;
+      logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    function setConnected(connected) {
+      connectBtn.textContent = connected ? 'Déconnecter' : 'Connecter';
+      sendBtn.disabled = !connected;
+      urlInput.disabled = connected;
+    }
+
+    connectBtn.addEventListener('click', () => {
+      if (!ws || ws.readyState === WebSocket.CLOSED) {
+        const url = urlInput.value.trim();
+        if (!url) {
+          alert("Veuillez saisir une URL WebSocket");
+          return;
+        }
+
+        log(`Connexion à ${url}`, 'status');
+        ws = new WebSocket(url);
+
+        ws.addEventListener('open', () => {
+          log('Connecté au serveur', 'status');
+          setConnected(true);
+        });
+
+        ws.addEventListener('message', (event) => {
+          log(event.data, 'recv');
+        });
+
+        ws.addEventListener('close', () => {
+          log('Connexion fermée', 'status');
+          setConnected(false);
+        });
+
+        ws.addEventListener('error', (event) => {
+          log('Erreur WebSocket (voir console)', 'error');
+          console.error('WebSocket error:', event);
+        });
+
+      } else {
+        log('Demande de fermeture de la connexion', 'status');
+        ws.close();
+      }
+    });
+
+    sendBtn.addEventListener('click', () => {
+      const msg = messageInput.value;
+      if (!msg) return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        alert("Pas connecté au serveur WebSocket");
+        return;
+      }
+      ws.send(msg);
+      log(msg, 'sent');
+      messageInput.value = '';
+      messageInput.focus();
+    });
+
+    // Permet d'envoyer avec la touche Entrée
+    messageInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendBtn.click();
+      }
+    });
+  </script>
+</body>
+</html>
